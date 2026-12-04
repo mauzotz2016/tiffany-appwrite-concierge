@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guest Concierge | Tiffany Diamond Hotels</title>
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@15.0.0"></script>
+  <style>
+    :root {
+      --navy: #0F172A;
+      --navy-dark: #090D16;
+      --gold: #D4AF37;
+      --orange: #E05A2B;
+      --green: #15803D;
+      --bg: #F8FAFC;
+      --text: #1E293B;
+      --muted: #64748B;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, var(--navy-dark), var(--navy));
+      color: #fff;
+      padding: 24px 18px;
+      text-align: center;
+      border-bottom: 4px solid var(--gold);
+    }
+    .brand-tag {
+      color: var(--gold);
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 6px 0 4px;
+      font-family: Georgia, serif;
+      font-weight: normal;
+      font-size: 24px;
+    }
+    .subtitle { color: #CBD5E1; font-size: 13px; margin: 0; }
+    .container { max-width: 560px; margin: 24px auto; padding: 0 16px 40px; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border);
+    }
+    .room-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: var(--navy); }
+    input[type="text"], input[type="tel"], textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #CBD5E1;
+      border-radius: 9px;
+      font-size: 15px;
+      font-family: inherit;
+    }
+    input[readonly] { background: #F1F5F9; font-weight: 700; color: var(--navy); }
+    .btn-edit {
+      padding: 11px 14px;
+      border-radius: 9px;
+      border: 1px solid #CBD5E1;
+      background: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .concerns-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 8px 0 18px;
+    }
+    .concern-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      background: #fff;
+    }
+    .concern-item input { accent-color: var(--orange); width: 17px; height: 17px; }
+    .btn-submit {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 10px;
+      background: var(--orange);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+    .error-msg {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border: 1px solid #FECACA;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      display: none;
+    }
+    .success-box { display: none; text-align: center; padding: 12px 0; }
+    .ticket-badge {
+      display: inline-block;
+      background: #FEF3C7;
+      color: #92400E;
+      font-weight: 800;
+      padding: 8px 16px;
+      border-radius: 20px;
+      margin: 12px 0;
+      font-size: 16px;
+    }
+    .staff-link {
+      display: inline-block;
+      margin-top: 18px;
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-tag">Tiffany Diamond Hotels</div>
+    <h1>Real-Time Guest Concierge</h1>
+    <p class="subtitle">Instant In-Room Assistance & SLA Care</p>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div id="errorBox" class="error-msg"></div>
+
+      <form id="conciergeForm">
+        <label for="roomInput">Room Number</label>
+        <div class="room-row">
+          <input id="roomInput" type="text" placeholder="e.g., 101" required />
+          <button type="button" id="editRoomBtn" class="btn-edit">Edit Room</button>
+        </div>
+
+        <label for="phoneInput">Phone / WhatsApp Number</label>
+        <input id="phoneInput" type="tel" placeholder="e.g., +255 712 000 000" required style="margin-bottom: 18px;" />
+
+        <label>Select Concern(s)</label>
+        <div class="concerns-grid" id="concernsList">
+          <label class="concern-item"><input type="checkbox" value="Internet" /> Internet</label>
+          <label class="concern-item"><input type="checkbox" value="Sounds" /> Sounds</label>
+          <label class="concern-item"><input type="checkbox" value="Aircondition" /> Aircondition</label>
+          <label class="concern-item"><input type="checkbox" value="Room amenities" /> Room amenities</label>
+          <label class="concern-item"><input type="checkbox" value="Door" /> Door</label>
+          <label class="concern-item"><input type="checkbox" value="SafeBox" /> SafeBox</label>
+          <label class="concern-item"><input type="checkbox" value="Laundry" /> Laundry</label>
+        </div>
+
+        <label for="notesInput">Additional Notes (Optional)</label>
+        <textarea id="notesInput" rows="3" placeholder="Any helpful details for our team..." style="margin-bottom: 18px;"></textarea>
+
+        <button type="submit" id="submitBtn" class="btn-submit">Request Immediate Assistance</button>
+      </form>
+
+      <div id="successBox" class="success-box">
+        <div style="font-size: 44px;">✅</div>
+        <h2 style="margin: 6px 0; color: var(--green); font-family: Georgia, serif;">Our Team Has Been Dispatched</h2>
+        <div class="ticket-badge" id="createdTicketId">TDH-0000</div>
+        <p style="color: var(--muted); font-size: 14px;">Your concern is now logged with real-time SLA tracking.</p>
+        <button type="button" id="newRequestBtn" class="btn-edit" style="margin-top: 10px;">Submit Another Request</button>
+      </div>
+    </div>
+
+    <div style="text-align: center;">
+      <a href="dashboard.html" class="staff-link">Staff & Admin SLA Portal →</a>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    const { Client, Databases, ID } = Appwrite;
+    const client = new Client()
+      .setEndpoint(APPWRITE_CONFIG.endpoint)
+      .setProject(APPWRITE_CONFIG.projectId);
+    const databases = new Databases(client);
+
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = (params.get('room') || '').trim();
+    const roomInput = document.getElementById('roomInput');
+    const editRoomBtn = document.getElementById('editRoomBtn');
+
+    if (roomParam) {
+      roomInput.value = roomParam;
+      roomInput.readOnly = true;
+    }
+
+    editRoomBtn.addEventListener('click', () => {
+      roomInput.readOnly = false;
+      roomInput.focus();
+    });
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.style.display = 'block';
+    }
+
+    function hideError() {
+      document.getElementById('errorBox').style.display = 'none';
+    }
+
+    document.getElementById('conciergeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+
+      const roomNumber = roomInput.value.trim();
+      const phoneNumber = document.getElementById('phoneInput').value.trim();
+      const notes = document.getElementById('notesInput').value.trim();
+      const concerns = Array.from(document.querySelectorAll('#concernsList input:checked')).map(cb => cb.value);
+
+      if (!roomNumber || !phoneNumber || concerns.length === 0) {
+        showError('Please enter your room number, phone number, and select at least one concern.');
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Dispatching...';
+
+      try {
+        const ticketId = 'TDH-' + Math.floor(1000 + Math.random() * 9000);
+        const departments = [...new Set(concerns.map(c => DEPARTMENT_MAP[c] || 'Guest Relations'))].join(', ');
+        const nowIso = new Date().toISOString();
+
+        await databases.createDocument(
+          APPWRITE_CONFIG.databaseId,
+          APPWRITE_CONFIG.ticketsCollectionId,
+          ID.unique(),
+          {
+            ticketId,
+            roomNumber,
+            phoneNumber,
+            concerns: concerns.join(', '),
+            departments,
+            notes: notes || '—',
+            status: 'Pending',
+            departmentUpdate: '',
+            reportedAt: nowIso,
+            resolvedAt: '',
+            resolutionMinutes: 0,
+            resolvedBy: ''
+          }
+        );
+
+        document.getElementById('conciergeForm').style.display = 'none';
+        document.getElementById('createdTicketId').textContent = ticketId;
+        document.getElementById('successBox').style.display = 'block';
+      } catch (err) {
+        showError('Could not submit request: ' + (err.message || 'Check Appwrite connection.'));
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Request Immediate Assistance';
+      }
+    });
+
+    document.getElementById('newRequestBtn').addEventListener('click', () => {
+      document.getElementById('successBox').style.display = 'none';
+      document.getElementById('conciergeForm').style.display = 'block';
+      document.getElementById('phoneInput').value = '';
+      document.getElementById('notesInput').value = '';
+      document.querySelectorAll('#concernsList input').forEach(cb => cb.checked = false);
+      if (roomParam) {
+        roomInput.value = roomParam;
+        roomInput.readOnly = true;
+      }
+    });
+  </script>
+</body>
+</html>
