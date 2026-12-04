@@ -69,6 +69,8 @@
       font-weight: 700;
       cursor: pointer;
       font-size: 12px;
+      text-decoration: none;
+      display: inline-block;
     }
     .btn-primary { background: var(--navy); color: #fff; width: 100%; padding: 12px; font-size: 13px; }
     .btn-gold { background: var(--gold); color: var(--navy); }
@@ -206,7 +208,7 @@
       <strong>Tiffany Diamond Hotels</strong> — SLA & Concern Operations
     </div>
     <div id="userBar" style="display: none; align-items: center; gap: 10px;">
-      <a href="./qr-generator.html" style="color: #FDE68A; font-size: 12px; font-weight: 700; text-decoration: none;">QR Generator</a>
+      <a href="./qr-generator.html" class="btn btn-gold">QR Generator</a>
       <span id="userEmail" style="font-size: 13px;"></span>
       <span id="roleBadge" class="role-pill">STAFF</span>
       <button id="logoutBtn" class="btn btn-outline">Logout</button>
@@ -251,7 +253,6 @@
       </div>
     </div>
 
-    <!-- Admin-only User Creation & Role Assignment Panel -->
     <section id="adminUserPanel" class="admin-panel">
       <h3>Create User & Assign Role (Admin Only)</h3>
       <form id="createUserForm" class="admin-form-grid">
@@ -371,7 +372,6 @@
       location.reload();
     });
 
-    // Admin user creation via Appwrite Function
     document.getElementById('createUserForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!isAdmin) return;
@@ -503,6 +503,10 @@
       return 'Maintenance';
     }
 
+    function stripPrefix(text) {
+      return String(text || '').replace(/^\[(ICT|Maintenance)\]\s*/gi, '').trim();
+    }
+
     function renderTable() {
       const q = document.getElementById('searchRoom').value.trim().toLowerCase();
       const statusFilter = document.getElementById('filterStatus').value;
@@ -525,6 +529,7 @@
         const selectedDept = (t.departments === 'ICT' || t.departments === 'Maintenance')
           ? t.departments
           : guessDefaultDept(t.concerns);
+        const cleanNote = stripPrefix(t.departmentUpdate || '');
 
         return `
           <tr class="${isFlagged ? 'room-red-alert' : ''}">
@@ -549,7 +554,7 @@
                 <option value="Maintenance" ${selectedDept === 'Maintenance' ? 'selected' : ''}>Maintenance</option>
                 <option value="ICT" ${selectedDept === 'ICT' ? 'selected' : ''}>ICT</option>
               </select>
-              <input type="text" class="dept-input" id="note-${t.$id}" value="${escapeAttr(t.departmentUpdate || '')}" placeholder="Taarifa kwa Maintenance / ICT..." />
+              <input type="text" class="dept-input" id="note-${t.$id}" value="${escapeAttr(cleanNote)}" placeholder="Taarifa kwa Maintenance / ICT..." />
               <div class="action-row">
                 <button class="btn btn-outline" onclick="notifyDept('${t.$id}', false)">Notify Dept</button>
                 <button class="btn btn-wa" onclick="notifyDept('${t.$id}', true)">WhatsApp Dept</button>
@@ -563,10 +568,10 @@
 
     async function notifyDept(docId, openWhatsApp) {
       const dept = document.getElementById('dept-' + docId).value;
-      const noteVal = document.getElementById('note-' + docId).value.trim();
+      const rawNote = stripPrefix(document.getElementById('note-' + docId).value);
       const doc = allTickets.find(x => x.$id === docId);
       const nextStatus = doc && doc.status === 'Pending' ? 'Dispatched' : (doc ? doc.status : 'Dispatched');
-      const formattedNote = noteVal ? `[${dept}] ${noteVal}` : `[${dept}] Notified ${dept} department`;
+      const formattedNote = rawNote ? `[${dept}] ${rawNote}` : `[${dept}] Notified ${dept} department`;
 
       await databases.updateDocument(
         APPWRITE_CONFIG.databaseId,
@@ -591,7 +596,7 @@
             `Room: ${doc.roomNumber}\n` +
             `Guest Phone: ${doc.phoneNumber}\n` +
             `Concerns: ${doc.concerns}\n` +
-            `Update: ${noteVal || 'Please attend immediately.'}`
+            `Update: ${rawNote || 'Please attend immediately.'}`
           );
           window.open(`https://wa.me/${phone}?text=${text}`, '_blank', 'noopener');
         }
@@ -617,7 +622,6 @@
       await loadTickets();
     }
 
-    // Admin-only CSV download
     document.getElementById('exportCsvBtn').addEventListener('click', () => {
       if (!isAdmin) return;
       const headers = ['Ticket_ID','Room','Phone','Concerns','Departments','Notes','Status','Department_Update','Reported_At','Resolved_At','Resolution_Minutes','Resolved_By'];
@@ -652,622 +656,3 @@
   </script>
 </body>
 </html>
-```[cite: 7]
-
----
-
-### 2. `qr-generator.html` Mpya (Kutengeneza, Kupakua PNG, na Kuchapisha QR Codes za Vyumba)
-
-Copy yote hii na uweke kwenye faili la `qr-generator.html` kwenye repository yako ya GitHub[cite: 3]:
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tiffany Diamond Hotels — Room QR Code Generator</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <style>
-    :root {
-      --navy: #0B132B;
-      --navy-light: #1C2541;
-      --gold: #D4AF37;
-      --gold-dark: #B59224;
-      --bg: #F4F5F7;
-      --card: #FFFFFF;
-      --text: #1E293B;
-      --muted: #64748B;
-      --border: #E2E8F0;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    .topbar {
-      background: var(--navy);
-      color: #fff;
-      padding: 1.5rem 2rem;
-      border-bottom: 3px solid var(--gold);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 1rem;
-    }
-
-    .brand-eyebrow {
-      color: var(--gold);
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
-
-    .topbar h1 {
-      font-family: 'Playfair Display', serif;
-      font-size: 1.65rem;
-      font-weight: 700;
-      margin-top: 0.15rem;
-    }
-
-    .topbar p {
-      color: #CBD5E1;
-      font-size: 0.875rem;
-    }
-
-    .nav-links a {
-      color: #fff;
-      text-decoration: none;
-      border: 1px solid rgba(212, 175, 55, 0.5);
-      padding: 0.55rem 1rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      transition: all 0.2s;
-    }
-
-    .nav-links a:hover {
-      background: var(--gold);
-      color: var(--navy);
-    }
-
-    .container {
-      max-width: 1200px;
-      margin: 2rem auto;
-      padding: 0 1.25rem;
-    }
-
-    .controls-card {
-      background: var(--card);
-      border-radius: 12px;
-      padding: 1.5rem;
-      box-shadow: 0 4px 16px rgba(11, 19, 43, 0.06);
-      border: 1px solid var(--border);
-      margin-bottom: 2rem;
-    }
-
-    .controls-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 1.25rem;
-      margin-bottom: 1.25rem;
-    }
-
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .field-group label {
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--navy);
-    }
-
-    .field-group input,
-    .field-group select {
-      padding: 0.65rem 0.85rem;
-      border: 1px solid #CBD5E1;
-      border-radius: 8px;
-      font-size: 0.92rem;
-      font-family: inherit;
-      color: var(--text);
-      background: #fff;
-    }
-
-    .field-group input:focus,
-    .field-group select:focus {
-      outline: none;
-      border-color: var(--navy);
-      box-shadow: 0 0 0 3px rgba(11, 19, 43, 0.1);
-    }
-
-    .hint {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      padding-top: 0.5rem;
-      border-top: 1px solid var(--border);
-    }
-
-    .btn {
-      padding: 0.7rem 1.25rem;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      transition: transform 0.1s, background 0.2s;
-    }
-
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background: var(--navy);
-      color: #fff;
-    }
-
-    .btn-primary:hover {
-      background: var(--navy-light);
-    }
-
-    .btn-gold {
-      background: var(--gold);
-      color: var(--navy);
-    }
-
-    .btn-gold:hover {
-      background: var(--gold-dark);
-      color: #fff;
-    }
-
-    .btn-outline {
-      background: #fff;
-      color: var(--navy);
-      border: 1px solid #CBD5E1;
-    }
-
-    .btn-outline:hover {
-      background: #F8FAFC;
-    }
-
-    .summary-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 1rem;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-
-    .qr-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 1.5rem;
-    }
-
-    .qr-card {
-      background: #fff;
-      border: 2px solid var(--navy);
-      border-radius: 14px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-      page-break-inside: avoid;
-      break-inside: avoid;
-    }
-
-    .qr-card-header {
-      background: var(--navy);
-      color: #fff;
-      width: 100%;
-      padding: 0.85rem 1rem;
-      border-bottom: 3px solid var(--gold);
-    }
-
-    .qr-card-header .hotel-name {
-      font-size: 0.68rem;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--gold);
-      font-weight: 700;
-    }
-
-    .qr-card-header .card-title {
-      font-family: 'Playfair Display', serif;
-      font-size: 1.15rem;
-      font-weight: 700;
-      margin-top: 0.1rem;
-    }
-
-    .qr-card-body {
-      padding: 1.25rem 1rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      width: 100%;
-    }
-
-    .room-badge {
-      background: #FEF9E7;
-      border: 1px solid var(--gold);
-      color: var(--navy);
-      font-weight: 700;
-      font-size: 1.1rem;
-      padding: 0.25rem 1rem;
-      border-radius: 999px;
-      margin-bottom: 1rem;
-    }
-
-    .qr-box {
-      padding: 0.65rem;
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      margin-bottom: 0.85rem;
-    }
-
-    .qr-box img,
-    .qr-box canvas {
-      display: block;
-      margin: 0 auto;
-    }
-
-    .scan-cta {
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--navy);
-      margin-bottom: 0.25rem;
-    }
-
-    .scan-sub {
-      font-size: 0.72rem;
-      color: var(--muted);
-      word-break: break-all;
-      margin-bottom: 0.85rem;
-    }
-
-    .card-actions {
-      display: flex;
-      gap: 0.5rem;
-      width: 100%;
-      justify-content: center;
-    }
-
-    .btn-sm {
-      padding: 0.45rem 0.75rem;
-      font-size: 0.78rem;
-      border-radius: 6px;
-    }
-
-    @media print {
-      body {
-        background: #fff;
-      }
-      .topbar,
-      .controls-card,
-      .summary-bar,
-      .card-actions {
-        display: none !important;
-      }
-      .container {
-        max-width: 100%;
-        margin: 0;
-        padding: 0;
-      }
-      .qr-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 12mm;
-      }
-      .qr-card {
-        box-shadow: none;
-        border: 1.5px solid #0B132B;
-      }
-    }
-  </style>
-</head>
-<body>
-
-  <header class="topbar">
-    <div>
-      <div class="brand-eyebrow">Tiffany Diamond Hotels</div>
-      <h1>Room QR Code Generator</h1>
-      <p>Generate, download, and print instant in-room concierge QR placards</p>
-    </div>
-    <div class="nav-links">
-      <a href="./dashboard.html">← Back to Dashboard</a>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="controls-card">
-      <div class="controls-grid">
-        <div class="field-group">
-          <label for="baseUrl">Concierge Form Base URL</label>
-          <input type="url" id="baseUrl" value="https://tiffany-appwrite-concierge.appwrite.network/" />
-          <span class="hint">Auto-append <code>?room=XXX</code> to each QR code</span>
-        </div>
-
-        <div class="field-group">
-          <label for="branchLabel">Branch / Header Subtitle</label>
-          <input type="text" id="branchLabel" value="Real-Time Guest Concierge" />
-          <span class="hint">Displayed on each printed placard</span>
-        </div>
-
-        <div class="field-group">
-          <label for="modeSelect">Generation Mode</label>
-          <select id="modeSelect" onchange="toggleMode()">
-            <option value="range">Room Number Range (e.g. 101 to 120)</option>
-            <option value="custom">Custom Room List (Comma-separated)</option>
-          </select>
-          <span class="hint">Choose range or specific room/suite names</span>
-        </div>
-
-        <div class="field-group" id="rangeStartGroup">
-          <label for="startRoom">Start Room #</label>
-          <input type="number" id="startRoom" value="101" min="1" />
-          <span class="hint">First room number in sequence</span>
-        </div>
-
-        <div class="field-group" id="rangeEndGroup">
-          <label for="endRoom">End Room #</label>
-          <input type="number" id="endRoom" value="112" min="1" />
-          <span class="hint">Last room number in sequence</span>
-        </div>
-
-        <div class="field-group" id="customListGroup" style="display: none; grid-column: span 2;">
-          <label for="customRooms">Custom Room Numbers / Names</label>
-          <input type="text" id="customRooms" placeholder="e.g. 101, 102, 201A, VIP-1, Penthouse" value="101, 102, 103, 201, 202, VIP-Suite" />
-          <span class="hint">Separate each room by a comma</span>
-        </div>
-      </div>
-
-      <div class="btn-row">
-        <button class="btn btn-primary" onclick="generateQRCodes()">Generate QR Codes</button>
-        <button class="btn btn-gold" onclick="window.print()">Print All Placards (A4)</button>
-        <button class="btn btn-outline" onclick="copyAllLinks()">Copy All Room Links</button>
-      </div>
-    </section>
-
-    <div class="summary-bar">
-      <span id="countText">Showing 0 room QR codes</span>
-      <span>Tip: Use <strong>Save as PDF</strong> in the print dialog to export all placards at once.</span>
-    </div>
-
-    <section class="qr-grid" id="qrGrid"></section>
-  </main>
-
-  <script>
-    function toggleMode() {
-      const mode = document.getElementById('modeSelect').value;
-      const isRange = mode === 'range';
-      document.getElementById('rangeStartGroup').style.display = isRange ? 'flex' : 'none';
-      document.getElementById('rangeEndGroup').style.display = isRange ? 'flex' : 'none';
-      document.getElementById('customListGroup').style.display = isRange ? 'none' : 'flex';
-    }
-
-    function getRoomList() {
-      const mode = document.getElementById('modeSelect').value;
-      if (mode === 'range') {
-        const start = parseInt(document.getElementById('startRoom').value, 10);
-        const end = parseInt(document.getElementById('endRoom').value, 10);
-        if (isNaN(start) || isNaN(end) || end < start) {
-          alert('Please enter a valid room range (End Room must be greater than or equal to Start Room).');
-          return [];
-        }
-        if (end - start > 300) {
-          alert('Please generate up to 300 rooms at a time for smooth browser performance.');
-          return [];
-        }
-        const list = [];
-        for (let r = start; r <= end; r++) {
-          list.push(String(r));
-        }
-        return list;
-      } else {
-        const raw = document.getElementById('customRooms').value;
-        return raw.split(',').map(item => item.trim()).filter(Boolean);
-      }
-    }
-
-    function buildRoomUrl(baseUrl, room) {
-      const cleanBase = baseUrl.trim().replace(/\/+$/, '');
-      return `${cleanBase}/?room=${encodeURIComponent(room)}`;
-    }
-
-    function generateQRCodes() {
-      const baseUrl = document.getElementById('baseUrl').value;
-      const branchLabel = document.getElementById('branchLabel').value.trim() || 'Real-Time Guest Concierge';
-      const rooms = getRoomList();
-      const grid = document.getElementById('qrGrid');
-      grid.innerHTML = '';
-
-      if (!baseUrl.trim()) {
-        alert('Please enter your Concierge Form Base URL.');
-        return;
-      }
-
-      rooms.forEach((room, idx) => {
-        const fullUrl = buildRoomUrl(baseUrl, room);
-        const qrContainerId = `qr-code-${idx}`;
-
-        const card = document.createElement('div');
-        card.className = 'qr-card';
-        card.innerHTML = `
-          <div class="qr-card-header">
-            <div class="hotel-name">Tiffany Diamond Hotels</div>
-            <div class="card-title">${escapeHtml(branchLabel)}</div>
-          </div>
-          <div class="qr-card-body">
-            <div class="room-badge">ROOM ${escapeHtml(room)}</div>
-            <div class="qr-box" id="${qrContainerId}"></div>
-            <div class="scan-cta">Scan for Instant Room Assistance</div>
-            <div class="scan-sub">${escapeHtml(fullUrl)}</div>
-            <div class="card-actions">
-              <button class="btn btn-primary btn-sm" onclick="downloadPlacardPNG('${escapeAttr(room)}', '${escapeAttr(branchLabel)}', '${qrContainerId}')">Download PNG</button>
-              <a class="btn btn-outline btn-sm" href="${escapeAttr(fullUrl)}" target="_blank" rel="noopener">Test Link</a>
-            </div>
-          </div>
-        `;
-        grid.appendChild(card);
-
-        new QRCode(document.getElementById(qrContainerId), {
-          text: fullUrl,
-          width: 170,
-          height: 170,
-          colorDark: '#0B132B',
-          colorLight: '#FFFFFF',
-          correctLevel: QRCode.CorrectLevel.H
-        });
-      });
-
-      document.getElementById('countText').textContent = `Showing ${rooms.length} room QR code${rooms.length === 1 ? '' : 's'}`;
-    }
-
-    function downloadPlacardPNG(room, subtitle, qrContainerId) {
-      const container = document.getElementById(qrContainerId);
-      const sourceCanvas = container.querySelector('canvas');
-      const sourceImg = container.querySelector('img');
-
-      const outCanvas = document.createElement('canvas');
-      outCanvas.width = 600;
-      outCanvas.height = 760;
-      const ctx = outCanvas.getContext('2d');
-
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-
-      ctx.fillStyle = '#0B132B';
-      ctx.fillRect(0, 0, outCanvas.width, 150);
-
-      ctx.fillStyle = '#D4AF37';
-      ctx.fillRect(0, 150, outCanvas.width, 10);
-
-      ctx.fillStyle = '#D4AF37';
-      ctx.font = 'bold 20px Inter, Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('TIFFANY DIAMOND HOTELS', 300, 62);
-
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 30px Georgia, serif';
-      ctx.fillText(subtitle, 300, 112);
-
-      ctx.fillStyle = '#FEF9E7';
-      ctx.strokeStyle = '#D4AF37';
-      ctx.lineWidth = 3;
-      roundRect(ctx, 160, 195, 280, 56, 28, true, true);
-
-      ctx.fillStyle = '#0B132B';
-      ctx.font = 'bold 30px Inter, Arial, sans-serif';
-      ctx.fillText(`ROOM ${room}`, 300, 233);
-
-      const drawQrAndSave = (imgSource) => {
-        ctx.drawImage(imgSource, 140, 280, 320, 320);
-
-        ctx.fillStyle = '#0B132B';
-        ctx.font = 'bold 24px Inter, Arial, sans-serif';
-        ctx.fillText('Scan for Instant Room Assistance', 300, 655);
-
-        ctx.fillStyle = '#64748B';
-        ctx.font = '18px Inter, Arial, sans-serif';
-        ctx.fillText('Point your phone camera at the QR code', 300, 692);
-
-        ctx.strokeStyle = '#0B132B';
-        ctx.lineWidth = 8;
-        ctx.strokeRect(4, 4, outCanvas.width - 8, outCanvas.height - 8);
-
-        const link = document.createElement('a');
-        link.download = `Tiffany-QR-Room-${room}.png`;
-        link.href = outCanvas.toDataURL('image/png');
-        link.click();
-      };
-
-      if (sourceCanvas) {
-        drawQrAndSave(sourceCanvas);
-      } else if (sourceImg) {
-        drawQrAndSave(sourceImg);
-      }
-    }
-
-    function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
-      ctx.beginPath();
-      ctx.moveTo(x + radius, y);
-      ctx.lineTo(x + width - radius, y);
-      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-      ctx.lineTo(x + width, y + height - radius);
-      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-      ctx.lineTo(x + radius, y + height);
-      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-      ctx.lineTo(x, y + radius);
-      ctx.quadraticCurveTo(x, y, x + radius, y);
-      ctx.closePath();
-      if (fill) ctx.fill();
-      if (stroke) ctx.stroke();
-    }
-
-    function copyAllLinks() {
-      const baseUrl = document.getElementById('baseUrl').value;
-      const rooms = getRoomList();
-      if (!rooms.length) return;
-      const lines = rooms.map(r => `Room ${r}: ${buildRoomUrl(baseUrl, r)}`).join('\n');
-      navigator.clipboard.writeText(lines).then(() => {
-        alert(`Copied ${rooms.length} room links to clipboard!`);
-      });
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function escapeAttr(str) {
-      return escapeHtml(str);
-    }
-
-    window.addEventListener('DOMContentLoaded', generateQRCodes);
-  </script>
-</body>
-</html>
-```[cite: 3]
-
----
-
-### Uthibitisho wa Haraka
-* **Faili la 1 (`dashboard.html`):** Linajumuisha dropdown ya **`Maintenance`** na **`ICT`**, kitufe cha **`WhatsApp Dept`**, na paneli ya **`Create User & Assign Role (Admin Only)`**[cite: 7].
-* **Faili la 2 (`qr-generator.html`):** Linatengeneza QR codes za vyumba kwa mfuatano au orodha maalum, na lina vitufe vya **`Download PNG`** na **`Print All Placards (A4)`**[cite: 3].
-
-Ukishaweka mafaili hayo mawili pamoja na `config.js` kwenye GitHub na ku-deploy, niambie kama yameonekana vizuri kwenye site yako.
