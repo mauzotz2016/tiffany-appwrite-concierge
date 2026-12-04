@@ -1,7 +1,7 @@
 const APPWRITE_CONFIG = {
-  endpoint: 'https://cloud.appwrite.io/v1', // Au endpoint yako ya Appwrite
-  projectId: 'YOUR_PROJECT_ID',
-  databaseId: 'concierge_db',
+  endpoint: 'https://fra.cloud.appwrite.io/v1', // Au endpoint yako ya Appwrite
+  projectId: '6b127df100308f7cbb9c',
+  databaseId: '6b127e53003d74956144',
   ticketsCollectionId: 'tickets',
   adminLabel: 'admin' // Weka label 'admin' kwenye akaunti ya Admin ndani ya Appwrite Auth
 };
