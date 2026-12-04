@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLA Operations Dashboard | Tiffany Diamond Hotels</title>
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@15.0.0"></script>
+  <style>
+    :root {
+      --navy: #0F172A;
+      --gold: #D4AF37;
+      --red-bg: #FEF2F2;
+      --red-border: #EF4444;
+      --red-text: #991B1B;
+      --green-bg: #DCFCE7;
+      --green-text: #166534;
+      --amber-bg: #FEF3C7;
+      --amber-text: #92400E;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #F1F5F9;
+      color: #1E293B;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 16px 24px;
+      border-bottom: 3px solid var(--gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .role-pill {
+      background: rgba(212, 175, 55, 0.2);
+      color: var(--gold);
+      border: 1px solid var(--gold);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .login-wrap {
+      max-width: 400px;
+      margin: 70px auto;
+      background: #fff;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+    .login-wrap input {
+      width: 100%;
+      padding: 11px 12px;
+      margin: 6px 0 14px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn-primary { background: var(--navy); color: #fff; width: 100%; padding: 12px; }
+    .btn-gold { background: var(--gold); color: var(--navy); }
+    .btn-green { background: #15803D; color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid #CBD5E1; color: #1E293B; }
+
+    .main { max-width: 1320px; margin: 20px auto; padding: 0 18px 40px; display: none; }
+    .red-alert-banner {
+      background: var(--red-bg);
+      border: 2px solid var(--red-border);
+      color: var(--red-text);
+      padding: 14px 18px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .red-alert-title { font-weight: 800; font-size: 15px; margin-bottom: 6px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: #fff;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .stat-num { font-size: 26px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .toolbar select, .toolbar input {
+      padding: 8px 12px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 13px;
+    }
+    .table-card {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      background: var(--navy);
+      color: #fff;
+      text-align: left;
+      padding: 12px;
+      white-space: nowrap;
+    }
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr.room-red-alert { background: #FFF5F5; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-pending { background: var(--amber-bg); color: var(--amber-text); }
+    .badge-resolved { background: var(--green-bg); color: var(--green-text); }
+    .badge-alert { background: #DC2626; color: #fff; margin-left: 6px; }
+    .dept-input {
+      width: 170px;
+      padding: 6px 8px;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      font-size: 12px;
+      margin-bottom: 5px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Tiffany Diamond Hotels</strong> — SLA & Concern Operations
+    </div>
+    <div id="userBar" style="display: none; align-items: center; gap: 10px;">
+      <span id="userEmail" style="font-size: 13px;"></span>
+      <span id="roleBadge" class="role-pill">STAFF</span>
+      <button id="logoutBtn" class="btn btn-outline">Logout</button>
+    </div>
+  </header>
+
+  <div id="loginView" class="login-wrap">
+    <h2 style="margin-top: 0; font-family: Georgia, serif;">Staff / Admin Sign In</h2>
+    <p style="font-size: 13px; color: #64748B;">Sign in with your Appwrite staff or admin account.</p>
+    <div id="loginError" style="color: #B91C1C; font-size: 13px; margin-bottom: 10px;"></div>
+    <form id="loginForm">
+      <label style="font-size: 13px; font-weight: 600;">Email</label>
+      <input type="email" id="loginEmail" required />
+      <label style="font-size: 13px; font-weight: 600;">Password</label>
+      <input type="password" id="loginPassword" required />
+      <button type="submit" class="btn btn-primary">Sign In</button>
+    </form>
+  </div>
+
+  <div id="dashboardView" class="main">
+    <div id="redAlertBanner" class="red-alert-banner">
+      <div class="red-alert-title">🚨 RED ESCALATION ALERT: Rooms With ≥ 3 Concerns (Last 24h or 7d)</div>
+      <div id="redAlertList" style="font-size: 13px;"></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div style="font-size: 12px; color: #64748B;">Total Concerns</div>
+        <div class="stat-num" id="statTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size: 12px; color: #64748B;">Open / Pending</div>
+        <div class="stat-num" id="statPending">0</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size: 12px; color: #64748B;">Avg SLA (Minutes)</div>
+        <div class="stat-num" id="statAvgSla">0m</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size: 12px; color: #64748B;">Red-Alert Rooms</div>
+        <div class="stat-num" style="color: #DC2626;" id="statAlertRooms">0</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <input type="text" id="searchRoom" placeholder="Filter by room or ticket..." />
+        <select id="filterStatus">
+          <option value="ALL">All Statuses</option>
+          <option value="Pending">Pending</option>
+          <option value="Dispatched">Dispatched</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+        <button id="refreshBtn" class="btn btn-outline">Refresh</button>
+      </div>
+      <button id="exportCsvBtn" class="btn btn-gold" style="display: none;">⬇ Download Concerns CSV</button>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Room</th>
+            <th>Phone</th>
+            <th>Concerns & Dept</th>
+            <th>Status</th>
+            <th>SLA</th>
+            <th>Department Action & Resolve</th>
+          </tr>
+        </thead>
+        <tbody id="ticketsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    const { Client, Account, Databases, Query } = Appwrite;
+    const client = new Client()
+      .setEndpoint(APPWRITE_CONFIG.endpoint)
+      .setProject(APPWRITE_CONFIG.projectId);
+    const account = new Account(client);
+    const databases = new Databases(client);
+
+    let currentUser = null;
+    let isAdmin = false;
+    let allTickets = [];
+    let flaggedRooms = new Map();
+
+    async function checkSession() {
+      try {
+        currentUser = await account.get();
+        const labels = Array.isArray(currentUser.labels) ? currentUser.labels : [];
+        isAdmin = labels.includes(APPWRITE_CONFIG.adminLabel);
+
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('dashboardView').style.display = 'block';
+        document.getElementById('userBar').style.display = 'flex';
+        document.getElementById('userEmail').textContent = currentUser.email;
+        document.getElementById('roleBadge').textContent = isAdmin ? 'ADMIN' : 'STAFF';
+        document.getElementById('exportCsvBtn').style.display = isAdmin ? 'inline-block' : 'none';
+
+        await loadTickets();
+      } catch {
+        document.getElementById('loginView').style.display = 'block';
+        document.getElementById('dashboardView').style.display = 'none';
+        document.getElementById('userBar').style.display = 'none';
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      document.getElementById('loginError').textContent = '';
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPassword').value;
+      try {
+        await account.createEmailPasswordSession(email, pass);
+        await checkSession();
+      } catch (err) {
+        document.getElementById('loginError').textContent = err.message || 'Login failed.';
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await account.deleteSession('current');
+      location.reload();
+    });
+
+    function computeRepeatAlerts(docs) {
+      const now = Date.now();
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      const sevenDaysMs = 7 * oneDayMs;
+      const byRoom = new Map();
+
+      docs.forEach(d => {
+        const room = String(d.roomNumber || '').trim();
+        const t = new Date(d.reportedAt).getTime();
+        if (!room || isNaN(t)) return;
+        if (!byRoom.has(room)) byRoom.set(room, []);
+        byRoom.get(room).push({ time: t, concerns: d.concerns || '' });
+      });
+
+      const alerts = new Map();
+      byRoom.forEach((entries, room) => {
+        const last24h = entries.filter(x => now - x.time <= oneDayMs).length;
+        const last7d = entries.filter(x => now - x.time <= sevenDaysMs).length;
+        if (last24h >= 3 || last7d >= 3) {
+          alerts.set(room, { last24h, last7d });
+        }
+      });
+      return alerts;
+    }
+
+    async function loadTickets() {
+      const res = await databases.listDocuments(
+        APPWRITE_CONFIG.databaseId,
+        APPWRITE_CONFIG.ticketsCollectionId,
+        [Query.orderDesc('$createdAt'), Query.limit(200)]
+      );
+      allTickets = res.documents;
+      flaggedRooms = computeRepeatAlerts(allTickets);
+      renderBannerAndStats();
+      renderTable();
+    }
+
+    function renderBannerAndStats() {
+      const total = allTickets.length;
+      const pending = allTickets.filter(t => t.status !== 'Resolved').length;
+      const resolvedDocs = allTickets.filter(t => t.status === 'Resolved' && Number(t.resolutionMinutes) > 0);
+      const avgSla = resolvedDocs.length
+        ? Math.round(resolvedDocs.reduce((acc, d) => acc + Number(d.resolutionMinutes), 0) / resolvedDocs.length)
+        : 0;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statPending').textContent = pending;
+      document.getElementById('statAvgSla').textContent = avgSla + 'm';
+      document.getElementById('statAlertRooms').textContent = flaggedRooms.size;
+
+      const banner = document.getElementById('redAlertBanner');
+      const listEl = document.getElementById('redAlertList');
+      if (flaggedRooms.size > 0) {
+        const items = [];
+        flaggedRooms.forEach((counts, room) => {
+          items.push(`<strong>Room ${escapeHtml(room)}</strong> (${counts.last24h} in 24h / ${counts.last7d} in 7d)`);
+        });
+        listEl.innerHTML = items.join(' • ');
+        banner.style.display = 'block';
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchRoom').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('filterStatus').value;
+      const tbody = document.getElementById('ticketsBody');
+
+      const filtered = allTickets.filter(t => {
+        const matchesStatus = statusFilter === 'ALL' || t.status === statusFilter;
+        const matchesQuery = !q ||
+          String(t.roomNumber).toLowerCase().includes(q) ||
+          String(t.ticketId).toLowerCase().includes(q) ||
+          String(t.concerns).toLowerCase().includes(q);
+        return matchesStatus && matchesQuery;
+      });
+
+      tbody.innerHTML = filtered.map(t => {
+        const roomStr = String(t.roomNumber);
+        const isFlagged = flaggedRooms.has(roomStr);
+        const badgeClass = t.status === 'Resolved' ? 'badge-resolved' : 'badge-pending';
+        const slaText = t.status === 'Resolved' ? `${t.resolutionMinutes || 1} min` : 'Running';
+
+        return `
+          <tr class="${isFlagged ? 'room-red-alert' : ''}">
+            <td><strong>${escapeHtml(t.ticketId)}</strong><br><span style="font-size:11px;color:#64748B;">${escapeHtml((t.reportedAt || '').slice(0, 16).replace('T', ' '))}</span></td>
+            <td>
+              <strong>${escapeHtml(roomStr)}</strong>
+              ${isFlagged ? '<span class="badge badge-alert">RED ALERT</span>' : ''}
+            </td>
+            <td>${escapeHtml(String(t.phoneNumber))}</td>
+            <td>
+              <strong>${escapeHtml(t.concerns)}</strong><br>
+              <span style="font-size:12px;color:#475569;">Dept: ${escapeHtml(t.departments)}</span><br>
+              <span style="font-size:12px;font-style:italic;color:#64748B;">${escapeHtml(t.notes || '')}</span>
+            </td>
+            <td>
+              <span class="badge ${badgeClass}">${escapeHtml(t.status)}</span>
+              ${t.departmentUpdate ? `<div style="font-size:12px;margin-top:4px;color:#0F172A;"><strong>Dept Note:</strong> ${escapeHtml(t.departmentUpdate)}</div>` : ''}
+            </td>
+            <td>${escapeHtml(slaText)}</td>
+            <td>
+              <input type="text" class="dept-input" id="note-${t.$id}" value="${escapeAttr(t.departmentUpdate || '')}" placeholder="Taarifa kwa idara..." />
+              <button class="btn btn-outline" onclick="notifyDept('${t.$id}')">Notify Dept</button>
+              ${t.status !== 'Resolved' ? `<button class="btn btn-green" onclick="resolveTicket('${t.$id}', '${escapeAttr(t.reportedAt)}')">Resolve</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function notifyDept(docId) {
+      const noteVal = document.getElementById('note-' + docId).value.trim();
+      const doc = allTickets.find(x => x.$id === docId);
+      const nextStatus = doc && doc.status === 'Pending' ? 'Dispatched' : (doc ? doc.status : 'Dispatched');
+      await databases.updateDocument(
+        APPWRITE_CONFIG.databaseId,
+        APPWRITE_CONFIG.ticketsCollectionId,
+        docId,
+        { departmentUpdate: noteVal || 'Informed relevant department', status: nextStatus }
+      );
+      await loadTickets();
+    }
+
+    async function resolveTicket(docId, reportedAtIso) {
+      const startMs = new Date(reportedAtIso).getTime();
+      const mins = Math.max(1, Math.round((Date.now() - startMs) / 60000));
+      await databases.updateDocument(
+        APPWRITE_CONFIG.databaseId,
+        APPWRITE_CONFIG.ticketsCollectionId,
+        docId,
+        {
+          status: 'Resolved',
+          resolvedAt: new Date().toISOString(),
+          resolutionMinutes: mins,
+          resolvedBy: currentUser.name || currentUser.email
+        }
+      );
+      await loadTickets();
+    }
+
+    // Admin-only CSV download
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      if (!isAdmin) return;
+      const headers = ['Ticket_ID','Room','Phone','Concerns','Departments','Notes','Status','Department_Update','Reported_At','Resolved_At','Resolution_Minutes','Resolved_By'];
+      const rows = allTickets.map(t => [
+        t.ticketId, t.roomNumber, t.phoneNumber, t.concerns, t.departments,
+        t.notes || '', t.status, t.departmentUpdate || '', t.reportedAt || '',
+        t.resolvedAt || '', t.resolutionMinutes || '', t.resolvedBy || ''
+      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tiffany-concerns-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('searchRoom').addEventListener('input', renderTable);
+    document.getElementById('filterStatus').addEventListener('change', renderTable);
+    document.getElementById('refreshBtn').addEventListener('click', loadTickets);
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function escapeAttr(str) {
+      return String(str ?? '').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    checkSession();
+  </script>
+</body>
+</html>
